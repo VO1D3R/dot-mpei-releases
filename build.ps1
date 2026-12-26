@@ -124,7 +124,7 @@ DOT МЭИ — скачать материалы, версия {{VERSION}}
 Firefox / Zen (подписанная сборка Mozilla)
 1. Скачайте dot-mpei.xpi:
    https://vo1d3r.github.io/dot-mpei-releases/dot-mpei.xpi
-   (или возьмите dot-mpei-{{VERSION}}-firefox-signed.xpi из этой папки).
+   (или dot-mpei.xpi из вложений GitHub Release).
 2. Откройте файл в Firefox или Zen (Файл → Открыть файл… либо перетащите .xpi в окно)
    и подтвердите установку.
 Расширение установится постоянно и будет обновляться само через updates.json.
