@@ -1,0 +1,62 @@
+{
+  "manifest_version": 3,
+  "name": "DOT МЭИ — скачать материалы",
+  "version": "1.2.0",
+  "description": "Скачивает все материалы курса с dot.mpei.ac.ru/close/ в папки: файлы, презентации, веб-страницы, пакеты.",
+  "permissions": [
+    "downloads",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://dot.mpei.ac.ru/*",
+    "https://*.ispring.ru/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "src/background.js",
+    "scripts": [
+      "src/background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://dot.mpei.ac.ru/close/students/books/course.asp*",
+        "https://dot.mpei.ac.ru/close/students/books/courses.asp*"
+      ],
+      "js": [
+        "src/resolver.js",
+        "src/docx.js",
+        "src/content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://dot.mpei.ac.ru/close/students/exam/question.asp*"
+      ],
+      "js": [
+        "src/exam.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "dot-mpei-downloader@local",
+      "strict_min_version": "140.0",
+      "update_url": "https://vo1d3r.github.io/dot-mpei-releases/updates.json",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  }
+}

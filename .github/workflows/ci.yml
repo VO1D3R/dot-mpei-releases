@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Проверки
+        run: node tools/test.cjs
+
+      - name: Сборка пакетов
+        shell: powershell
+        run: .\build.ps1
+
+      - name: Проверка версии для тега
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = '${{ github.ref_name }}'
+          $version = (Get-Content extension/manifest.json -Raw -Encoding UTF8 | ConvertFrom-Json).version
+          if ($tag -ne "v$version") { throw "Тег $tag не совпадает с версией $version в extension/manifest.json" }
+
+          $updates = Get-Content updates.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          $updatesVersion = $updates.addons.'dot-mpei-downloader@local'.updates[0].version
+          if ($updatesVersion -ne $version) { throw "updates.json: версия $updatesVersion, ожидалась $version" }
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $PWD 'dot-mpei.xpi'))
+          try {
+            $entry = $zip.GetEntry('manifest.json')
+            if (-not $entry) { throw 'В dot-mpei.xpi нет manifest.json' }
+            $reader = New-Object System.IO.StreamReader($entry.Open())
+            try { $signed = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+            if ($signed.version -ne $version) { throw "dot-mpei.xpi: версия $($signed.version), ожидалась $version" }
+            if (-not ($zip.Entries | Where-Object { $_.FullName -like 'META-INF/*' })) { throw 'dot-mpei.xpi не подписан' }
+          } finally {
+            $zip.Dispose()
+          }
+
+      - name: Собрать вложения релиза
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path release-assets -Force | Out-Null
+          Copy-Item dist\dot-mpei-*-chrome.zip, dist\dot-mpei-*-firefox.xpi, dist\INSTALL.txt, updates.json, dot-mpei.xpi -Destination release-assets
+
+      - name: Выгрузить вложения релиза
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: release-assets/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Скачать вложения релиза
+        uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Создать GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "${{ github.ref_name }}" release-assets/* --title "${{ github.ref_name }}" --generate-notes

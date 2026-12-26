@@ -1,0 +1,11 @@
+# Сборка и локальные артефакты
+/dist/
+/tools/out.*
+/tools/*.docx
+/tools/preview.json
+/node_modules/
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+*.log
